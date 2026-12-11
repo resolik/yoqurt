@@ -18,8 +18,13 @@ object Syntax {
     private const val ARG_ALTS = """cl\s*#?@C@|cl\s+bg\s*#?@C@|sz\s*\d{1,2}|wait\s*\d+(?:\.\d+)?|bg\s+[^()]+|font\s+[^()]+|run\s+[^()]+|back(?:\s+\d+)?|clear|set\s+[A-Za-z_]\w*|-set\s+[A-Za-z_]\w*|rows\s+(?:\d{1,3}|auto)|-rows|wipe|cols\s+\d{1,3}|-cols|lh\s+\d+(?:\.\d+)?|-lh|pad\s+\d{1,2}|-pad|-cl|-sz|-bg|-font|grt|-grt|ps2|ps|cur|inp|-ps2|-ps|-cur|-inp"""
 
     /** Регулярка по шаблону: @C@ - цвет, @ARGS@ - список аргументов. Флаги (?iuU): без учёта регистра, Юникод-классы. */
+    // На JVM Юникод-классы включаются флагами (?iuU) и (?U). Android (ICU) их не знает: там Юникод и так включён.
+    private fun flagsOk(flags: String): Boolean = try { Regex(flags + "a"); true } catch (e: Exception) { false }
+    private val FLAGS_I: String = if (flagsOk("(?iuU)")) "(?iuU)" else "(?i)"
+    private val FLAGS_U: String = if (flagsOk("(?U)")) "(?U)" else ""
+
     private fun rx(pattern: String, ignoreCase: Boolean = true): Regex =
-        Regex((if (ignoreCase) "(?iuU)" else "(?U)") + pattern.replace("@ARGS@", ARG_ALTS).replace("@C@", CL_COLOR))
+        Regex((if (ignoreCase) FLAGS_I else FLAGS_U) + pattern.replace("@ARGS@", ARG_ALTS).replace("@C@", CL_COLOR))
 
     private val TAG_RE = rx("""\((?:cl\s*#?(@C@)|sz\s*(\d{1,2})|(-cl)|(-sz))\)""")
     private val LINE_RE = rx("""^\s*([YS])((?:\((?:@ARGS@)\))*):\s?(.*)$""")
@@ -35,7 +40,7 @@ object Syntax {
     private val SYS_RE = rx("""\((?:cl\s*#?(@C@)|sz\s*(\d{1,2})|(-cl)|(-sz)|wait\s*(\d+(?:\.\d+)?)|cl\s+bg\s*#?(@C@)|bg\s+([^()]+)|(-bg)|font\s+([^()]+)|(-font)|(back)(?:\s+(\d+))?|(clear)|rows\s+(\d{1,3}|auto)|(-rows)|(wipe)|cols\s+(\d{1,3})|(-cols)|lh\s+(\d+(?:\.\d+)?)|(-lh)|pad\s+(\d{1,2})|(-pad))\)""")
     private const val CAPTURE = """("[^"]*"|'[^']*'|\S+)"""      // одно слово, можно в кавычках
     private val ANY_TAG = Regex("""\([^)]*\)""")
-    private val WS = Regex("(?U)\\s+")
+    private val WS = Regex(FLAGS_U + "\\s+")
 
     private fun MatchResult.g(i: Int): String? = groups[i]?.value
 
@@ -300,7 +305,7 @@ object Syntax {
             pos = m.range.last + 1
         }
         sb.append(Regex.escape(key.substring(pos))).append("\$")
-        return Trigger(Regex("(?U)$sb"), nums)
+        return Trigger(Regex(FLAGS_U + sb.toString()), nums)
     }
 
     fun hasPlaceholder(key: String): Boolean = PH_RE.containsMatchIn(key)
@@ -384,3 +389,4 @@ object Syntax {
         return tokens
     }
 }
+
