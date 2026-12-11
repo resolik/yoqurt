@@ -2,6 +2,8 @@ package yoqurt.app
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
+import java.io.File
 import yoqurt.core.Engine
 import yoqurt.core.Json
 
@@ -44,5 +46,29 @@ fun exportFunctions(context: Context, uri: Uri): String {
         return "exported functions.json"
     } catch (e: Exception) {
         return "export: " + (e.message ?: "error")
+    }
+}
+
+class CopyResult(val name: String?, val error: String?)
+
+/** Копирует выбранный файл в <files>/folder (backgrounds или fonts) и возвращает безопасное имя файла. */
+fun copyAsset(context: Context, uri: Uri, folder: String): CopyResult {
+    try {
+        var shown: String? = null
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) shown = c.getString(0)
+        }
+        val raw: String = shown ?: uri.lastPathSegment ?: "file"
+        val clean = raw.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").trim()
+        if (clean.isEmpty()) return CopyResult(null, "import: bad file name")
+        val dir = File(context.filesDir, folder)
+        dir.mkdirs()
+        val target = File(dir, clean)
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            target.outputStream().use { out -> input.copyTo(out) }
+        } ?: return CopyResult(null, "import: cannot open file")
+        return CopyResult(clean, null)
+    } catch (e: Exception) {
+        return CopyResult(null, "import: " + (e.message ?: "error"))
     }
 }

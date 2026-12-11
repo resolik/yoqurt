@@ -67,7 +67,13 @@ class FileAssets(private val dir: File) : Assets {
             return true
         }
         return try {
-            val bmp = BitmapFactory.decodeFile(bgFile(image).absolutePath)
+            val path = bgFile(image).absolutePath
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > 2400 || bounds.outHeight / sample > 2400) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = BitmapFactory.decodeFile(path, opts)
             if (bmp == null) {
                 false
             } else {

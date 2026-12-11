@@ -112,6 +112,29 @@ fun TerminalScreen(vm: TerminalViewModel) {
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) engine.say(exportFunctions(context, uri))
     }
+    // import bg и import font: файл копируется в папку приложения и сразу применяется.
+    val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val r = copyAsset(context, uri, "backgrounds")
+            if (r.name == null) {
+                engine.say(r.error ?: "import: error")
+            } else {
+                engine.setInput("bg " + r.name)
+                engine.submit()
+            }
+        }
+    }
+    val fontLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val r = copyAsset(context, uri, "fonts")
+            if (r.name == null) {
+                engine.say(r.error ?: "import: error")
+            } else {
+                engine.setInput("S(font " + r.name + "):")
+                engine.submit()
+            }
+        }
+    }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
@@ -182,11 +205,18 @@ fun TerminalScreen(vm: TerminalViewModel) {
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = {
-                val cmd = engine.input.trim()
-                if ((cmd == "import" || cmd == "export") && engine.recording == null && !engine.playing) {
-                    engine.say(engine.psText() + cmd, true)
+                val typed = engine.input.trim()
+                val cmd = typed.lowercase().split(Regex("\\s+")).joinToString(" ")
+                val special = cmd == "import" || cmd == "export" || cmd == "import bg" || cmd == "import font"
+                if (special && engine.recording == null && !engine.playing) {
+                    engine.say(engine.psText() + typed, true)
                     engine.setInput("")
-                    if (cmd == "import") importLauncher.launch(arrayOf("*/*")) else exportLauncher.launch("functions.json")
+                    when (cmd) {
+                        "import" -> importLauncher.launch(arrayOf("*/*"))
+                        "import bg" -> bgLauncher.launch(arrayOf("image/*"))
+                        "import font" -> fontLauncher.launch(arrayOf("*/*"))
+                        else -> exportLauncher.launch("functions.json")
+                    }
                 } else {
                     engine.submit()
                 }
