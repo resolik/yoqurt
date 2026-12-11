@@ -431,7 +431,7 @@ class Engine(
     }
 
     /** Цвет обоев; картинка при этом убирается. */
-    @JvmName("applyGreeting")
+    @JvmName("applyBgColor")
     private fun setBgColor(hex: String) {
         bgColor = Syntax.normColor(hex)
         bgImage = ""
