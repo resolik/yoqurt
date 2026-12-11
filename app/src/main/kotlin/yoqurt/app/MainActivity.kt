@@ -5,8 +5,10 @@ import android.graphics.Color as AColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.SpanStyle
@@ -72,7 +75,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-                CrashReport.install(filesDir)
+        CrashReport.install(filesDir)
         val report = CrashReport.take(filesDir)
         if (report != null) {
             setContent { CrashScreen(report) }
@@ -101,6 +104,14 @@ fun TerminalScreen(vm: TerminalViewModel) {
     val engine = vm.engine
     val tick = vm.tick                       // чтение состояния подписывает экран на изменения
     val density = LocalDensity.current
+    val context = LocalContext.current
+    // Команды import и export: выбор файла functions.json (их перехватывает приложение, а не движок).
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) engine.say(importFunctions(context, engine, uri))
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) engine.say(exportFunctions(context, uri))
+    }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
@@ -170,7 +181,16 @@ fun TerminalScreen(vm: TerminalViewModel) {
                 .focusRequester(focus),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { engine.submit() }),
+            keyboardActions = KeyboardActions(onSend = {
+                val cmd = engine.input.trim()
+                if ((cmd == "import" || cmd == "export") && engine.recording == null && !engine.playing) {
+                    engine.say(engine.psText() + cmd, true)
+                    engine.setInput("")
+                    if (cmd == "import") importLauncher.launch(arrayOf("*/*")) else exportLauncher.launch("functions.json")
+                } else {
+                    engine.submit()
+                }
+            }),
         )
     }
 }
