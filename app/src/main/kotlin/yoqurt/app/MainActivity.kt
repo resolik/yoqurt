@@ -177,7 +177,7 @@ fun TerminalLine(cells: List<Syntax.Cell>, lineMul: Double, family: FontFamily) 
         for (c in cells) {
             val r = Syntax.ratio(c.size)
             if (r > maxRatio) maxRatio = r
-            val col = if (c.color != null) hexColor(c.color) else DEFAULT_TEXT
+            val col = c.color?.let { hexColor(it) } ?: DEFAULT_TEXT
             withStyle(SpanStyle(color = col, fontSize = (13 * r).sp)) { append(c.ch) }
         }
     }
