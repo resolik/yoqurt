@@ -1,0 +1,36 @@
+name: organize
+
+# Один раз: раскладывает загруженные в корень файлы по папкам проекта и сохраняет это в репозитории.
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  organize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Разложить файлы по папкам
+        run: |
+          set -e
+          M=core/src/main/kotlin/yoqurt/core
+          T=core/src/test/kotlin/yoqurt/core
+          mkdir -p "$M" "$T"
+          for f in Syntax.kt Json.kt Constants.kt Engine.kt; do
+            if [ -f "$f" ]; then git mv "$f" "$M/$f"; fi
+          done
+          if [ -f SyntaxGoldenTest.kt ]; then git mv SyntaxGoldenTest.kt "$T/SyntaxGoldenTest.kt"; fi
+          if [ -f core-build.gradle.kts ]; then git mv core-build.gradle.kts core/build.gradle.kts; fi
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Нечего перекладывать"
+          else
+            git commit -m "Разложить файлы по папкам"
+            git push
+          fi
+          echo "--- структура ---"
+          git ls-files
