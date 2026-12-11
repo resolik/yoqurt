@@ -72,6 +72,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+                CrashReport.install(filesDir)
+        val report = CrashReport.take(filesDir)
+        if (report != null) {
+            setContent { CrashScreen(report) }
+            return
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AColor.TRANSPARENT),
