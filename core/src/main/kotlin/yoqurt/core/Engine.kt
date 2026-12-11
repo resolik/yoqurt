@@ -468,6 +468,7 @@ class Engine(
     // ================= приветствие и элементы =================
 
     /** items: (префикс, текст). Если везде пусто, приветствие убирается. */
+    @JvmName("applyGreeting")
     private fun setGreeting(items: List<Pair<String, String>>) {
         greeting = if (items.all { Syntax.stripTags(it.second).isBlank() }) emptyList() else items
         saveSettings()
